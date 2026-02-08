@@ -1,4 +1,7 @@
 # --- StagingLoginPage.py ---
+import time
+
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support.ui import WebDriverWait
@@ -19,54 +22,92 @@ class StagingLoginPage:
         # ——— NEW METHOD – PASTE THIS ———
 
     def handle_cookiebot_banner(self, wait: WebDriverWait, accept_all: bool = True):
-        """Reliably dismisses the CybotCookiebot banner (works in 2025)"""
+        """Clicks Accept All using the nested selector + 3 fallback click methods."""
         try:
-            wait.until(EC.presence_of_element_located((By.ID, "CybotCookiebotDialog")))
-            print("Cookiebot banner detected.")
+            print("🍪 Waiting for cookie banner...")
+            # Wait max 3 seconds for banner
+            banner = wait.until(
+                EC.presence_of_element_located((By.ID, "CybotCookiebotDialog")),
+                message="Banner never appeared"
+            )
+            print("✅ Banner detected in DOM")
 
-            button_id = (
-                "CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll"  # Allow all
-                if accept_all else
-                "CybotCookiebotDialogBodyLevelButtonPreferences"  # Allow selection
+            # Your proven nested selector
+            button_locator = (
+                By.CSS_SELECTOR,
+                "#CybotCookiebotDialogBodyButtonsWrapper #CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll"
             )
 
-            button = wait.until(EC.presence_of_element_located((By.ID, button_id)))
-            self.driver.execute_script("arguments[0].scrollIntoView(true);", button)
-            self.driver.execute_script("arguments[0].click();", button)
+            # Wait for button
+            button = wait.until(EC.element_to_be_clickable(button_locator))
+            print(f"📍 Button found: displayed={button.is_displayed()}, enabled={button.is_enabled()}")
 
-            print(f"Clicked '{button_id}' via JavaScript → banner dismissed.")
+            # Scroll into view
+            self.driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", button)
+            time.sleep(0.5)
+
+            # Try 3 click methods (first one that works)
+            click_methods = [
+                ("Standard Selenium click", lambda: button.click()),
+                ("ActionChains click", lambda: ActionChains(self.driver).move_to_element(button).click().perform()),
+                ("JavaScript click", lambda: self.driver.execute_script("arguments[0].click();", button))
+            ]
+
+            for name, click_func in click_methods:
+                try:
+                    print(f"🖱️ Trying {name}...")
+                    click_func()
+                    print(f"✅ SUCCESS with {name}")
+                    break
+                except Exception as e:
+                    print(f"❌ {name} failed: {e}")
+                    self.driver.save_screenshot(f"click_fail_{name.replace(' ', '_')}.png")
+                    continue
 
             # Wait for banner to disappear
-            WebDriverWait(self.driver, 5).until_not(
-                EC.presence_of_element_located((By.ID, "CybotCookiebotDialog"))
-            )
+            print("⏳ Waiting for banner to disappear...")
+            wait.until_not(
+                EC.presence_of_element_located((By.ID, "CybotCookiebotDialog")),
+                message="Banner still visible after click")
 
         except Exception as e:
-            print("No cookie banner or already accepted → continuing.")
+            print(f"⚠️  Banner handling failed: {e}")
+            self.driver.save_screenshot("cookie_banner catastrophic_fail.png")
+            # Take a full page screenshot for debugging
+            self.driver.save_screenshot("full_page_debug.png")
 
     # ————————————————
 
     # 2. ACTION METHOD
     def login(self, user_email: str, password: str, wait: WebDriverWait):
-        """Navigates to the page, handles cookie banner, then logs in."""
+        """Full login flow: dismiss banner → wait for logo → enter credentials."""
+        print("🚀 Starting login process...")
         self.driver.get(self.URL)
+        print(f"📍 Navigated to {self.URL}")
 
-        # Wait for page to start loading
+        # STEP 1: Handle banner FIRST (before logo)
+        print("🍪 Attempting to dismiss cookie banner...")
+        self.handle_cookiebot_banner(wait, accept_all=True)
+        print("✅ Banner handling complete")
+
+        # STEP 2: Now wait for logo (page is unblocked)
+        print("🔍 Waiting for logo...")
         wait.until(EC.visibility_of_element_located(self.LOGO))
+        print("✅ Logo visible")
 
-        # Handle Cookiebot FIRST - this unblocks the login form
-        self.handle_cookiebot_banner(wait, accept_all=True)  # Change to False if you want "Allow selection"
-
-        # Now the login fields are interactable
+        # STEP 3: Fill login form
+        print("⌨️  Typing email...")
         email_el = wait.until(EC.element_to_be_clickable(self.USERNAME_FIELD))
         email_el.clear()
         email_el.send_keys(user_email)
 
+        print("⌨️  Typing password...")
         password_el = self.driver.find_element(*self.PASSWORD_FIELD)
         password_el.clear()
         password_el.send_keys(password)
 
+        print("🖱️  Clicking submit...")
         submit_btn = wait.until(EC.element_to_be_clickable(self.SIGNIN_BTN))
         submit_btn.click()
-
-        print("✅ Login credentials sent.")
+        print("✅ Login credentials sent")
+        time.sleep(3)

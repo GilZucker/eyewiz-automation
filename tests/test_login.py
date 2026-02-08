@@ -37,12 +37,20 @@ def pytest_runtest_makereport(item, call):
 
 # The actual test
 def test_login_success(driver, wait):
-    """Step 1: Verify login lands on dashboard."""
     page = StagingLoginPage(driver)
-    page.login("admin@eyeclick.com", "EyeClick@2023", wait)
 
-    dashboard_locator = (By.CSS_SELECTOR, "#__next")
-    wait.until(EC.visibility_of_element_located(dashboard_locator))
+    try:
+        page.login("admin@eyeclick.com", "EyeClick@2023", wait)
 
-    print("✅ Login successful – Eyewiz dashboard visible")
+        dashboard_locator = (By.CSS_SELECTOR, "#__next")
+        wait.until(EC.visibility_of_element_located(dashboard_locator))
+
+        print("✅ Login successful – Eyewiz dashboard visible")
+
+    except Exception as e:
+        # Take screenshot on failure
+        driver.save_screenshot("login_failure.png")
+        print(f"❌ Test failed: {e}")
+        raise  # Re-raise to mark test as failed
+
 
