@@ -11,11 +11,11 @@ steps:
 
 - script: |
     pip install -r requirements.txt
-  displayName: 'Install dependencies'
+  displayDisplay: 'Install dependencies'
 
 - script: |
     pytest tests/ --junitxml=junit.xml -v
-  displayName: 'Run Automated Sanity Tests'
+  displayName: 'Run Selenium tests'
 
 - task: PublishTestResults@2
   inputs:
