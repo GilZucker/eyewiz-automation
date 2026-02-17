@@ -9,6 +9,13 @@ steps:
   inputs:
     versionSpec: '3.11'
 
+# NEW: Install Chrome and Chromedriver
+- script: |
+    sudo apt-get update
+    sudo apt-get install -y google-chrome-stable
+    google-chrome --version
+  displayName: 'Install Chrome'
+
 - script: |
     pip install -r utils/requirements.txt
   displayName: 'Install dependencies'
