@@ -10,8 +10,8 @@ steps:
     versionSpec: '3.11'
 
 - script: |
-    pip install -r requirements.txt
-  displayDisplay: 'Install dependencies'
+    pip install -r utils/requirements.txt
+  displayName: 'Install dependencies'
 
 - script: |
     pytest tests/ --junitxml=junit.xml -v
